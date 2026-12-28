@@ -57,6 +57,8 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .ceiling-common input{width:100%;font-size:16px}
 .entry.ceiling-entry{grid-template-columns:1fr 1fr .9fr auto}
 @media(max-width:600px){.entry.ceiling-entry{grid-template-columns:1fr 1fr}.entry.ceiling-entry .calc{grid-column:1;text-align:left}.entry.ceiling-entry button{grid-column:2;justify-self:end}}
+.entry.ceiling-entry.living-entry{grid-template-columns:1.25fr 1fr .8fr .9fr auto}
+@media(max-width:600px){.entry.ceiling-entry.living-entry{grid-template-columns:1.2fr 1fr .85fr}.entry.ceiling-entry.living-entry .calc{grid-column:1/3}.entry.ceiling-entry.living-entry button{grid-column:3;justify-self:end}}
 </style></head>
 <body>
 <header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
@@ -94,15 +96,16 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 <script>
 const ROLL=3100, ROOMS=["거실","거실-장폭","거실-주방","거실-우물","안방","중간방","입구방","알파룸","드레스룸","팬트리","현관창고"];
 const WALL_ROOMS=ROOMS.filter(r=>!r.startsWith("거실-"));
-function roomsFor(type){return type==="wall"?WALL_ROOMS:ROOMS}
+const CEILING_ROOMS=ROOMS.filter(r=>r!=="거실-장폭"&&r!=="거실-주방");
+function roomsFor(type){return type==="wall"?WALL_ROOMS:CEILING_ROOMS}
 function isLivingSub(room){return room==="거실-장폭"||room==="거실-주방"}
 function roomName(room){return room==="거실-우물"?"우물":room}
-function allowEntryAdd(room,type){return type==="wall"||room==="거실"||isLivingSub(room)}
+function allowEntryAdd(room,type){return type==="wall"||room==="거실"}
 const KEY="newbuild_wallpaper_calc_v1";
 let data=load(), siteId=data.sites[0]?.id||null, unitId=null, activeSurface="ceiling";
 function id(){return Math.random().toString(36).slice(2,10)}
 function blankRoom(){return {wall:[blankEntry(),blankEntry()],ceiling:[blankEntry()]}}
-function blankUnit(name){return {id:id(),name,households:1,ceilingNo:"",rooms:Object.fromEntries(ROOMS.map(r=>[r,r.startsWith("거실-")?{wall:[],ceiling:[blankEntry()]}:blankRoom()]))}}
+function blankUnit(name){return {id:id(),name,households:1,ceilingNo:"",rooms:Object.fromEntries(ROOMS.map(r=>[r,r.startsWith("거실-")?{wall:[],ceiling:isLivingSub(r)?[]:[blankEntry()]}:blankRoom()]))}}
 function ceilingNos(u){return [...new Set(ROOMS.flatMap(r=>u.rooms[r].ceiling.map(e=>String(e.no??"").trim())).filter(Boolean))]}
 function applyCeilingNo(u,no){u.ceilingNo=String(no??"").trim();for(const r of ROOMS)for(const e of u.rooms[r].ceiling){e.no=u.ceilingNo;delete e.manualNo}}
 function migrateUnit(u){
@@ -113,8 +116,17 @@ function migrateUnit(u){
   }
   u.rooms[r].wall=[];
  }
+ // Move legacy living-room subareas to the editable named living-room rows.
+ for(const r of ["거실-장폭","거실-주방"]){
+  for(const e of u.rooms[r].ceiling){
+   const hasMeasurement=[e.length,e.width,e.itemName].some(v=>String(v??"").trim()!=="");
+   const hasDistinctNo=String(e.no??"").trim()!==""&&e.no!==u.ceilingNo;
+   if(hasMeasurement||hasDistinctNo)u.rooms["거실"].ceiling.push({...e,itemName:String(e.itemName??"").trim()||r.replace("거실-","")});
+  }
+  u.rooms[r].ceiling=[];
+ }
  // A ceiling room without an add button must always have an editable row.
- for(const r of ROOMS)if(!allowEntryAdd(r,"ceiling")&&u.rooms[r].ceiling.length===0)u.rooms[r].ceiling.push(blankEntry());
+ for(const r of CEILING_ROOMS)if(u.rooms[r].ceiling.length===0)u.rooms[r].ceiling.push(blankEntry());
  if(typeof u.ceilingNo==="string")applyCeilingNo(u,u.ceilingNo);
  else{
   const nos=ceilingNos(u);
@@ -173,8 +185,11 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
   const nos=ceilingNos(u),conflict=typeof u.ceilingNo!=="string"&&nos.length>1;
   out+=`<div class="ceiling-common"><label for="ceilingNo"><strong>천장 공통 벽지 NO</strong></label><input id="ceilingNo" placeholder="천장 벽지 NO 한 번만 입력" value="${esc(u.ceilingNo??"")}" autocomplete="off"><div class="muted" id="ceilingNote">${conflict?"기존 천장 NO가 여러 개입니다 ("+esc(nos.join(", "))+"). 공통 번호 입력 후 확인하면 모두 변경됩니다.":"이 평형의 모든 천장 항목에 같은 벽지 NO가 자동 적용됩니다."}</div></div>`;
  }
- for(const room of roomsFor(activeSurface)){out+=`<div class="room${isLivingSub(room)?" living-sub":""}"><div class="roomtitle" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${isLivingSub(room)?room.replace("거실-","거실 · "):roomName(room)}<span data-room-roll="${room}" style="color:#2563eb;font-size:14px">1세대 필요 ${roomRolls(u.rooms[room][activeSurface])}롤</span></div>`;
- u.rooms[room][activeSurface].forEach((e,i)=>{out+=`<div class="entry${activeSurface==="ceiling"?" ceiling-entry":""}" data-entry="${room}|${activeSurface}|${i}">
+ for(const room of roomsFor(activeSurface)){out+=`<div class="room"><div class="roomtitle" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${roomName(room)}<span data-room-roll="${room}" style="color:#2563eb;font-size:14px">1세대 필요 ${roomRolls(u.rooms[room][activeSurface])}롤</span></div>`;
+ const namedLiving=activeSurface==="ceiling"&&room==="거실";
+ if(namedLiving)out+=`<div class="muted" style="margin-bottom:6px">장폭, 주방, P.L 등 항목명을 자유롭게 입력하세요.</div>`;
+ u.rooms[room][activeSurface].forEach((e,i)=>{out+=`<div class="entry${activeSurface==="ceiling"?" ceiling-entry":""}${namedLiving?" living-entry":""}" data-entry="${room}|${activeSurface}|${i}">
+ ${namedLiving?`<input data-field="itemName" placeholder="항목명" value="${esc(e.itemName??"")}" aria-label="거실 천장 항목명" autocomplete="off">`:""}
  ${activeSurface==="wall"?`<input data-field="no" placeholder="벽지 NO" value="${esc(e.no)}" aria-label="${room} ${label} 벽지 번호">`:""}
  <input data-field="length" type="number" min="0" placeholder="길이" value="${esc(e.length)}" aria-label="길이">
  <input data-field="width" type="number" min="0" step="0.5" inputmode="decimal" placeholder="폭수" value="${esc(e.width)}" aria-label="폭수">
@@ -208,7 +223,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  document.getElementById("renameUnit").onclick=async()=>{const v=await askName("평형명 변경",u.name);if(v){u.name=v;save()}};
  document.getElementById("deleteUnit").onclick=()=>{if(confirm(u.name+" 평형을 삭제할까요?")){site().units=site().units.filter(x=>x.id!==u.id);unitId=site().units[0]?.id||null;save()}};
 }
-function aggregate(s,byRoom=false){let map={};for(const u of s.units){const count=Math.max(1,Math.floor(Number(u.households)||1));for(const type of ["wall","ceiling"])for(const room of roomsFor(type))for(const e of u.rooms[room][type]){let no=e.no.trim();let len=entryTotal(e)*count;if(!no||!len)continue;let k=JSON.stringify([type,no,byRoom?room:null,byRoom?u.id:null]);if(!map[k])map[k]={type,no,room,unitName:u.name,unitId:u.id,length:0};map[k].length+=len}}return Object.values(map).sort((a,b)=>a.type.localeCompare(b.type)||a.no.localeCompare(b.no,"ko"))}
+function aggregate(s,byRoom=false){let map={};for(const u of s.units){const count=Math.max(1,Math.floor(Number(u.households)||1));for(const type of ["wall","ceiling"])for(const room of roomsFor(type))for(const e of u.rooms[room][type]){let no=e.no.trim();let len=entryTotal(e)*count;if(!no||!len)continue;let itemName=byRoom&&type==="ceiling"&&room==="거실"?String(e.itemName??"").trim():"";let k=JSON.stringify([type,no,byRoom?room:null,byRoom?u.id:null,itemName]);if(!map[k])map[k]={type,no,room,itemName,unitName:u.name,unitId:u.id,length:0};map[k].length+=len}}return Object.values(map).sort((a,b)=>a.type.localeCompare(b.type)||a.no.localeCompare(b.no,"ko"))}
 function renderSummary(){const s=site(),el=document.getElementById("summary");if(!s){el.innerHTML="";return}let rows=aggregate(s),total=rows.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0),length=rows.reduce((a,x)=>a+x.length,0);
  const householdTotal=s.units.reduce((a,u)=>a+Math.max(1,Math.floor(Number(u.households)||1)),0);let html=`<div class="row" style="gap:18px;margin-bottom:12px"><div><div class="muted">등록 평형</div><strong>${s.units.length}개 평형</strong></div><div><div class="muted">총 세대 수</div><strong>${householdTotal}세대</strong></div><div><div class="muted">총 계산 길이</div><strong>${length.toLocaleString()}</strong></div><div><div class="muted">벽지 NO별 롤 합계</div><strong class="big">${total}롤</strong></div></div>`;
  for(const type of ["wall","ceiling"]){let subset=rows.filter(x=>x.type===type);html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 수량</h3>`;
@@ -216,7 +231,7 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
  const details=aggregate(s,true);
  html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 필요 롤 (전체 세대)</h3><p class="muted">평형별·방별로 따로 올림한 참고 수량입니다. 같은 NO의 자투리를 다른 방에 활용하면 위 전체 집계와 차이가 날 수 있습니다.</p>';
- for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+list.map(x=>`<tr><td>${esc(x.unitName)} ${esc(roomName(x.room))}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
+ for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+list.map(x=>`<tr><td>${esc(x.unitName)} ${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
  el.innerHTML=html}
 document.getElementById("siteSelect").onchange=e=>{siteId=e.target.value;unitId=site()?.units[0]?.id||null;render()};
 document.getElementById("addSite").onclick=()=>{const inp=document.getElementById("siteNameEdit"),name=inp.value.trim();if(!name){inp.focus();return}let s={id:id(),name,units:[]};data.sites.push(s);siteId=s.id;unitId=null;inp.value="";save()};
