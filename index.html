@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173b68">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="벽지 계산기">
+<title>신축 현장 벽지 계산기</title>
+<style>
+:root{--navy:#173b68;--blue:#2563eb;--bg:#f3f6fa;--line:#dce3ec;--muted:#64748b;--green:#087f5b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#172033}
+header{background:var(--navy);color:#fff;padding:18px 16px}header h1{font-size:20px;margin:0 0 5px}header p{margin:0;color:#d9e6f7;font-size:13px}
+main{max-width:1000px;margin:auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:13px;box-shadow:0 2px 8px #14243a08}
+h2{font-size:17px;margin:0 0 12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,button{font:inherit}input,select{border:1px solid #cbd5e1;border-radius:9px;padding:10px;min-width:0;background:#fff}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--blue)}
+button{border:0;border-radius:9px;padding:10px 13px;background:var(--blue);color:#fff;font-weight:650;cursor:pointer}
+button.secondary{background:#e8eef6;color:#183153}button.danger{background:#fff0f0;color:#b42318}button.small{padding:7px 9px;font-size:13px}
+.grow{flex:1}.muted{color:var(--muted);font-size:13px}.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}
+.tab{white-space:nowrap;background:#e5ebf3;color:#29415f}.tab.active{background:var(--navy);color:white}
+.unit{border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+.unithead{background:#f8fafc;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.unitbody{padding:10px 12px}.room{border-top:1px solid #edf1f5;padding:10px 0}.roomtitle{font-weight:700;margin-bottom:7px}
+.entry{display:grid;grid-template-columns:1.1fr 1fr .8fr .9fr auto;gap:7px;align-items:center;margin:6px 0}
+.entry input{width:100%}.calc{font-size:13px;color:#334155;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#edf4ff;color:#1d4ed8;font-size:12px;font-weight:700}
+.result{background:#f0fdf7;border:1px solid #b7ebd0;border-radius:12px;padding:13px}
+.big{font-size:28px;font-weight:800;color:var(--green)}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 7px;border-bottom:1px solid #e8edf3;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#526174;font-weight:650;background:#f8fafc}
+summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;color:var(--muted)}
+@media(max-width:600px){.entry{grid-template-columns:1fr 1fr 1fr;}.entry .calc{grid-column:1/3;text-align:left}.entry button{grid-column:3}.unithead{align-items:flex-start}.big{font-size:25px}}
+</style></head>
+<body>
+<header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
+<main>
+<section class="card">
+ <h2>현장 관리</h2>
+ <div class="row"><input id="siteNameEdit" class="grow" placeholder="새 현장 이름 입력" autocomplete="off"><button id="addSite">+ 추가</button></div>
+ <div class="row" style="margin-top:9px"><select id="siteSelect" class="grow" aria-label="저장된 현장 선택"></select><button id="saveSiteName" class="secondary small">이름 변경</button><button id="deleteSite" class="danger small">삭제</button></div>
+ <p class="muted">입력 내용은 현재 사용 중인 브라우저에 자동 저장됩니다.</p>
+</section>
+<section class="card">
+ <h2>평형 관리</h2>
+ <div class="row"><input id="unitName" class="grow" placeholder="예: 34평, 59㎡"><button id="addUnit">+ 평형 추가</button></div>
+ <div id="unitTabs" class="tabs" style="margin-top:12px"></div>
+ <div id="unitArea"></div>
+</section>
+<section class="card">
+ <h2>현장 전체 집계</h2>
+ <p class="muted">각 평형에 입력한 1세대 기준 수량에 세대 수를 곱한 뒤, 같은 벽지 NO끼리 합산합니다. 벽과 천장은 따로 집계하며, 3,100으로 나눈 뒤 소수점은 올림합니다.</p>
+ <div id="summary"></div>
+</section>
+<section class="card">
+ <h2>데이터 백업</h2>
+ <div class="row"><button id="exportBtn" class="secondary">백업 파일 저장</button><label class="secondary" style="padding:9px 12px;border-radius:9px;background:#e8eef6;color:#183153;cursor:pointer">백업 불러오기 <input id="importFile" type="file" accept="application/json" hidden></label></div>
+ <p class="muted">기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 주세요.</p>
+</section>
+</main>
+<div id="editDialog" style="display:none;position:fixed;inset:0;background:#0f172a88;z-index:99;align-items:center;justify-content:center;padding:18px">
+ <div style="background:white;border-radius:14px;padding:18px;width:min(100%,420px);box-shadow:0 15px 45px #0003">
+  <h2 id="editTitle" style="margin:0 0 12px">이름 변경</h2>
+  <input id="editValue" style="width:100%;margin-bottom:14px" autocomplete="off">
+  <div class="row" style="justify-content:flex-end"><button type="button" class="secondary" id="editCancel">취소</button><button type="button" id="editSave">저장</button></div>
+ </div>
+</div>
+<script>
+const ROLL=3100, ROOMS=["거실","안방","중간방","입구방","알파룸","드레스룸","팬트리","현관창고"];
+const KEY="newbuild_wallpaper_calc_v1";
+let data=load(), siteId=data.sites[0]?.id||null, unitId=null, activeSurface="wall";
+function id(){return Math.random().toString(36).slice(2,10)}
+function blankUnit(name){return {id:id(),name,households:1,rooms:Object.fromEntries(ROOMS.map(r=>[r,{wall:[blankEntry(),blankEntry()],ceiling:[blankEntry()]}]))}}
+function blankEntry(){return {no:"",length:"",width:""}}
+function load(){try{let d=JSON.parse(localStorage.getItem(KEY));if(d?.sites?.length)return d}catch(e){}let s={id:id(),name:"새 현장",units:[]};return {sites:[s]}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function site(){return data.sites.find(s=>s.id===siteId)}
+function unit(){return site()?.units.find(u=>u.id===unitId)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function n(v){return Math.max(0,Number(v)||0)}
+function entryTotal(e){return n(e.length)*n(e.width)}
+function askName(title, initial){return new Promise(resolve=>{
+ const dlg=document.getElementById("editDialog"),inp=document.getElementById("editValue");
+ document.getElementById("editTitle").textContent=title;inp.value=initial||"";dlg.style.display="flex";inp.focus();inp.select();
+ const finish=value=>{dlg.style.display="none";document.getElementById("editSave").onclick=null;document.getElementById("editCancel").onclick=null;inp.onkeydown=null;resolve(value)};
+ document.getElementById("editSave").onclick=()=>finish(inp.value.trim()||null);
+ document.getElementById("editCancel").onclick=()=>finish(null);
+ inp.onkeydown=e=>{if(e.key==="Enter")finish(inp.value.trim()||null);if(e.key==="Escape")finish(null)};
+ });}
+function render(){if(!site()){siteId=data.sites[0]?.id||null} 
+ const ss=document.getElementById("siteSelect");ss.innerHTML=data.sites.map(s=>`<option value="${s.id}" ${s.id===siteId?"selected":""}>${esc(s.name)}</option>`).join("");
+
+ const s=site();if(s&&!s.units.some(u=>u.id===unitId))unitId=s.units[0]?.id||null;
+ document.getElementById("unitTabs").innerHTML=s?.units.length?s.units.map(u=>`<button class="tab ${u.id===unitId?"active":""}" data-unit="${u.id}">${esc(u.name)}</button>`).join(""):'<span class="muted">등록된 평형이 없습니다.</span>';
+ document.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{unitId=b.dataset.unit;render()});
+ renderUnit();renderSummary();
+}
+function roomRolls(entries){const groups=new Map();for(const e of entries){const len=entryTotal(e);if(len>0){const no=e.no.trim();groups.set(no,(groups.get(no)||0)+len)}}return [...groups.values()].reduce((a,len)=>a+Math.ceil(len/ROLL),0)}
+function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if(!u){area.innerHTML='<div class="empty">평형을 추가해 주세요.</div>';return}
+ const label=activeSurface==="wall"?"벽":"천장";
+ let out=`<div class="row" style="justify-content:space-between;margin:8px 0"><strong>${esc(u.name)} 입력</strong><div class="row"><button class="secondary small" id="renameUnit">평형명 변경</button><button class="danger small" id="deleteUnit">평형 삭제</button></div></div>
+ <div class="row" style="margin:8px 0 12px;padding:10px;background:#f8fafc;border-radius:10px">
+ <label for="householdCount"><strong>세대 수</strong></label>
+ <input id="householdCount" type="number" min="1" step="1" value="${Math.max(1,Number(u.households)||1)}" style="width:100px">
+ <span class="muted">아래 벽지 입력은 1세대 기준이며, 집계할 때 세대 수만큼 자동 계산합니다.</span>
+ </div>
+ <div class="tabs" style="margin:10px 0 14px">
+ <button class="tab ${activeSurface==="wall"?"active":""}" data-surface="wall">벽 입력</button>
+ <button class="tab ${activeSurface==="ceiling"?"active":""}" data-surface="ceiling">천장 입력</button>
+ </div>
+ <div class="muted" style="margin-bottom:10px">${label}만 따로 입력합니다. 벽지 NO가 같은 항목은 현장 집계에서 자동 합산됩니다.</div>`;
+ for(const room of ROOMS){out+=`<div class="room"><div class="roomtitle" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${room}<span data-room-roll="${room}" style="color:#2563eb;font-size:14px">1세대 필요 ${roomRolls(u.rooms[room][activeSurface])}롤</span></div>`;
+ u.rooms[room][activeSurface].forEach((e,i)=>{out+=`<div class="entry" data-entry="${room}|${activeSurface}|${i}">
+ <input data-field="no" placeholder="벽지 NO" value="${esc(e.no)}" aria-label="${room} ${label} 벽지 번호">
+ <input data-field="length" type="number" min="0" placeholder="길이" value="${esc(e.length)}" aria-label="길이">
+ <input data-field="width" type="number" min="0" placeholder="폭수" value="${esc(e.width)}" aria-label="폭수">
+ <div class="calc">${entryTotal(e).toLocaleString()} 합계</div>
+ <button class="danger small" data-remove="${room}|${activeSurface}|${i}">삭제</button></div>`});
+ out+=`<button class="secondary small" data-add="${room}|${activeSurface}">+ ${label} 항목 추가</button></div>`}
+ area.innerHTML=out;
+ document.getElementById("householdCount").addEventListener("change",e=>{u.households=Math.max(1,Math.floor(Number(e.target.value)||1));e.target.value=u.households;save()});
+ area.querySelectorAll("[data-surface]").forEach(b=>b.onclick=()=>{activeSurface=b.dataset.surface;renderUnit()});
+ area.querySelectorAll("[data-entry]").forEach(row=>row.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{const [r,t,i]=row.dataset.entry.split("|");const entries=u.rooms[r][t];const old=entries[+i].no;entries[+i][inp.dataset.field]=inp.value;if(inp.dataset.field==="no"&&+i===0){entries.slice(1).forEach(e=>{if(!e.no.trim()||e.no===old&&!e.manualNo)e.no=inp.value});}else if(inp.dataset.field==="no"){entries[+i].manualNo=true}localStorage.setItem(KEY,JSON.stringify(data));area.querySelectorAll("[data-entry]").forEach(el=>{const [rr,tt,ii]=el.dataset.entry.split("|");const entry=u.rooms[rr][tt][+ii];el.querySelector("[data-field=no]").value=entry.no;el.querySelector(".calc").textContent=entryTotal(entry).toLocaleString()+" 합계"});area.querySelectorAll("[data-room-roll]").forEach(el=>{el.textContent="1세대 필요 "+roomRolls(u.rooms[el.dataset.roomRoll][activeSurface])+"롤"});renderSummary()})));
+ area.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const [r,t]=b.dataset.add.split("|");u.rooms[r][t].push({...blankEntry(),no:u.rooms[r][t][0]?.no||""});save()});
+ area.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{const [r,t,i]=b.dataset.remove.split("|");u.rooms[r][t].splice(+i,1);save()});
+ document.getElementById("renameUnit").onclick=async()=>{const v=await askName("평형명 변경",u.name);if(v){u.name=v;save()}};
+ document.getElementById("deleteUnit").onclick=()=>{if(confirm(u.name+" 평형을 삭제할까요?")){site().units=site().units.filter(x=>x.id!==u.id);unitId=site().units[0]?.id||null;save()}};
+}
+function aggregate(s,byRoom=false){let map={};for(const u of s.units){const count=Math.max(1,Math.floor(Number(u.households)||1));for(const room of ROOMS)for(const type of ["wall","ceiling"])for(const e of u.rooms[room][type]){let no=e.no.trim();let len=entryTotal(e)*count;if(!no||!len)continue;let k=JSON.stringify([type,no,byRoom?room:null,byRoom?u.id:null]);if(!map[k])map[k]={type,no,room,unitName:u.name,unitId:u.id,length:0};map[k].length+=len}}return Object.values(map).sort((a,b)=>a.type.localeCompare(b.type)||a.no.localeCompare(b.no,"ko"))}
+function renderSummary(){const s=site(),el=document.getElementById("summary");if(!s){el.innerHTML="";return}let rows=aggregate(s),total=rows.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0),length=rows.reduce((a,x)=>a+x.length,0);
+ const householdTotal=s.units.reduce((a,u)=>a+Math.max(1,Math.floor(Number(u.households)||1)),0);let html=`<div class="row" style="gap:18px;margin-bottom:12px"><div><div class="muted">등록 평형</div><strong>${s.units.length}개 평형</strong></div><div><div class="muted">총 세대 수</div><strong>${householdTotal}세대</strong></div><div><div class="muted">총 계산 길이</div><strong>${length.toLocaleString()}</strong></div><div><div class="muted">벽지 NO별 롤 합계</div><strong class="big">${total}롤</strong></div></div>`;
+ for(const type of ["wall","ceiling"]){let subset=rows.filter(x=>x.type===type);html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 수량</h3>`;
+ if(!subset.length){html+='<p class="muted">입력된 벽지 NO가 없습니다.</p>';continue}
+ html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
+ const details=aggregate(s,true);
+ html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 필요 롤 (전체 세대)</h3><p class="muted">평형별·방별로 따로 올림한 참고 수량입니다. 같은 NO의 자투리를 다른 방에 활용하면 위 전체 집계와 차이가 날 수 있습니다.</p>';
+ for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+list.map(x=>`<tr><td>${esc(x.unitName)} ${esc(x.room)}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
+ el.innerHTML=html}
+document.getElementById("siteSelect").onchange=e=>{siteId=e.target.value;unitId=site()?.units[0]?.id||null;render()};
+document.getElementById("addSite").onclick=()=>{const inp=document.getElementById("siteNameEdit"),name=inp.value.trim();if(!name){inp.focus();return}let s={id:id(),name,units:[]};data.sites.push(s);siteId=s.id;unitId=null;inp.value="";save()};
+document.getElementById("siteNameEdit").onkeydown=e=>{if(e.key==="Enter")document.getElementById("addSite").click()};
+document.getElementById("saveSiteName").onclick=async()=>{const s=site();if(!s)return;const name=await askName("현장 이름 변경",s.name);if(name){s.name=name;save()}};
+document.getElementById("deleteSite").onclick=()=>{if(data.sites.length<2){alert("마지막 현장은 삭제할 수 없습니다.");return}if(confirm("이 현장과 모든 세대 데이터를 삭제할까요?")){data.sites=data.sites.filter(s=>s.id!==siteId);siteId=data.sites[0].id;unitId=site().units[0]?.id||null;save()}};
+document.getElementById("addUnit").onclick=()=>{let name=document.getElementById("unitName").value.trim();if(!name){alert("평형 이름을 입력해 주세요. 예: 34평");return}let u=blankUnit(name);site().units.push(u);unitId=u.id;document.getElementById("unitName").value="";save()};
+document.getElementById("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="벽지계산기_백업.json";a.click();URL.revokeObjectURL(a.href)};
+document.getElementById("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.sites))throw Error();if(confirm("현재 데이터 대신 백업 파일을 불러올까요?")){data=d;siteId=data.sites[0]?.id;unitId=site()?.units[0]?.id||null;save()}}catch(err){alert("올바른 백업 파일이 아닙니다.")}e.target.value=""};
+render();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('오프라인 준비 실패:', error));
+  });
+}
+</script></body></html>
