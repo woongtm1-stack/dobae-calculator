@@ -65,6 +65,11 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .room-quantity td{background:var(--plan-bg);border-bottom-color:var(--plan-line)}
 .room-quantity td:first-child{border-left:4px solid var(--plan-accent)}
 .room-quantity .plan-name{display:block;font-weight:750;color:#172033;font-size:13px;margin-bottom:2px}
+
+.room-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 14px}
+.room-tabs .tab{flex:1 0 auto;min-height:42px;font-size:14px;padding:10px 12px;border:1px solid #d5dfec}
+.room-tabs .tab.active{border-color:var(--navy);box-shadow:0 2px 5px #173b6820}
+@media(max-width:600px){.room-tabs .tab{flex:0 0 calc((100% - 14px)/3);padding:10px 4px}}
 </style></head>
 <body>
 <header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
@@ -109,6 +114,7 @@ function roomName(room){return room==="거실-우물"?"우물":room}
 function allowEntryAdd(room,type){return type==="wall"||room==="거실"}
 const KEY="newbuild_wallpaper_calc_v1";
 let data=load(), siteId=data.sites[0]?.id||null, unitId=null, activeSurface="ceiling";
+const activeRooms={wall:"거실",ceiling:"거실"};
 function id(){return Math.random().toString(36).slice(2,10)}
 function blankRoom(){return {wall:[blankEntry(),blankEntry()],ceiling:[blankEntry()]}}
 function blankUnit(name){return {id:id(),name,households:1,ceilingNo:"",rooms:Object.fromEntries(ROOMS.map(r=>[r,r.startsWith("거실-")?{wall:[],ceiling:isLivingSub(r)?[]:[blankEntry()]}:blankRoom()]))}}
@@ -191,7 +197,10 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
   const nos=ceilingNos(u),conflict=typeof u.ceilingNo!=="string"&&nos.length>1;
   out+=`<div class="ceiling-common"><label for="ceilingNo"><strong>천장 공통 벽지 NO</strong></label><input id="ceilingNo" placeholder="천장 벽지 NO 한 번만 입력" value="${esc(u.ceilingNo??"")}" autocomplete="off"><div class="muted" id="ceilingNote">${conflict?"기존 천장 NO가 여러 개입니다 ("+esc(nos.join(", "))+"). 공통 번호 입력 후 확인하면 모두 변경됩니다.":"이 평형의 모든 천장 항목에 같은 벽지 NO가 자동 적용됩니다."}</div></div>`;
  }
- for(const room of roomsFor(activeSurface)){out+=`<div class="room"><div class="roomtitle" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${roomName(room)}<span data-room-roll="${room}" style="color:#2563eb;font-size:14px">1세대 필요 ${roomRolls(u.rooms[room][activeSurface])}롤</span></div>`;
+ const roomOptions=roomsFor(activeSurface);
+ if(!roomOptions.includes(activeRooms[activeSurface]))activeRooms[activeSurface]=roomOptions[0];
+ out+=`<nav class="room-tabs" aria-label="${label} 방 선택">${roomOptions.map(r=>`<button type="button" class="tab ${r===activeRooms[activeSurface]?"active":""}" data-room-tab="${r}" aria-pressed="${r===activeRooms[activeSurface]}">${roomName(r)}</button>`).join("")}</nav>`;
+ for(const room of [activeRooms[activeSurface]]){out+=`<div class="room"><div class="roomtitle" style="display:flex;justify-content:space-between;align-items:center;gap:8px">${roomName(room)}<span data-room-roll="${room}" style="color:#2563eb;font-size:14px">1세대 필요 ${roomRolls(u.rooms[room][activeSurface])}롤</span></div>`;
  const namedLiving=activeSurface==="ceiling"&&room==="거실";
  if(namedLiving)out+=`<div class="muted" style="margin-bottom:6px">장폭, 주방, P.L 등 항목명을 자유롭게 입력하세요.</div>`;
  u.rooms[room][activeSurface].forEach((e,i)=>{out+=`<div class="entry${activeSurface==="ceiling"?" ceiling-entry":""}${namedLiving?" living-entry":""}" data-entry="${room}|${activeSurface}|${i}">
@@ -205,7 +214,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  out+=` <div class="row" style="margin:16px 0 4px;padding:10px;background:#f8fafc;border-radius:10px">
  <label for="householdCount"><strong>세대 수</strong></label>
  <input id="householdCount" type="number" min="1" step="1" value="${Math.max(1,Number(u.households)||1)}" style="width:100px">
- <span class="muted">아래 벽지 입력은 1세대 기준이며, 집계할 때 세대 수만큼 자동 계산합니다.</span>
+ <span class="muted">위 벽지 입력은 1세대 기준이며, 집계할 때 세대 수만큼 자동 계산합니다.</span>
  </div>
 `;
  area.innerHTML=out;
@@ -223,6 +232,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
   renderSummary();
  });
  area.querySelectorAll("[data-surface]").forEach(b=>b.onclick=()=>{activeSurface=b.dataset.surface;renderUnit()});
+ area.querySelectorAll("[data-room-tab]").forEach(b=>b.onclick=()=>{activeRooms[activeSurface]=b.dataset.roomTab;renderUnit()});
  area.querySelectorAll("[data-entry]").forEach(row=>row.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{const [r,t,i]=row.dataset.entry.split("|");const entries=u.rooms[r][t];const old=entries[+i].no;entries[+i][inp.dataset.field]=inp.value;if(inp.dataset.field==="no"&&+i===0){entries.slice(1).forEach(e=>{if(!e.no.trim()||e.no===old&&!e.manualNo)e.no=inp.value});}else if(inp.dataset.field==="no"){entries[+i].manualNo=true}localStorage.setItem(KEY,JSON.stringify(data));area.querySelectorAll("[data-entry]").forEach(el=>{const [rr,tt,ii]=el.dataset.entry.split("|");const entry=u.rooms[rr][tt][+ii];const noField=el.querySelector("[data-field=no]");if(noField)noField.value=entry.no;el.querySelector(".calc").textContent=entryTotal(entry).toLocaleString()+" 합계"});area.querySelectorAll("[data-room-roll]").forEach(el=>{el.textContent="1세대 필요 "+roomRolls(u.rooms[el.dataset.roomRoll][activeSurface])+"롤"});renderSummary()})));
  area.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const [r,t]=b.dataset.add.split("|");u.rooms[r][t].push({...blankEntry(),no:t==="ceiling"?(u.ceilingNo??""):(u.rooms[r][t][0]?.no||"")});save()});
  area.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{const [r,t,i]=b.dataset.remove.split("|");if(!allowEntryAdd(r,t)&&u.rooms[r][t].length<=1)return;u.rooms[r][t].splice(+i,1);save()});
