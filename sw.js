@@ -1,6 +1,6 @@
 const PREFIX = 'dobae-pwa-' + self.registration.scope + '-';
-const CACHE = PREFIX + 'orange-tools-v4';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-192.png?v=orange-tools', './icon-512.png?v=orange-tools'];
+const CACHE = PREFIX + 'orange-share-v5';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './manifest.webmanifest?v=orange-share-5', './icon-192.png', './icon-512.png', './icon-192.png?v=orange-share-5', './icon-512.png?v=orange-share-5'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
