@@ -92,9 +92,15 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .plan-summary-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .plan-summary-title h4{font-size:17px;margin:0;overflow-wrap:anywhere}.plan-summary-title span{font-size:13px;white-space:nowrap;color:#334155}
 .plan-summary table{background:#ffffffb5}.plan-summary td:last-child{white-space:nowrap}
+
+.install-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.header-title{min-width:0}
+.install-app{flex-shrink:0;background:#ffffff16;border:1px solid #ffffff55;color:#fff;white-space:nowrap;min-height:42px;padding:9px 13px;border-radius:10px;font-size:14px;font-weight:700}
+.install-app:active{background:#ffffff2d}.install-app:disabled{opacity:.8;cursor:default}
+@media(max-width:400px){.install-header{padding:14px 12px;gap:8px}.install-header h1{font-size:18px}.install-header p{font-size:12px}.install-app{padding:8px 10px;font-size:13px}}
 </style></head>
 <body>
-<header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
+<header class="install-header"><div class="header-title"><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></div><button type="button" id="installApp" class="install-app">앱 설치</button></header>
 <main>
 <section class="card">
  <h2>현장 관리</h2>
@@ -327,6 +333,49 @@ document.getElementById("exportBtn").onclick=()=>{let blob=new Blob([JSON.string
 document.getElementById("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.sites)||!d.sites.length)throw Error();ensureRooms(d);if(confirm("현재 데이터 대신 백업 파일을 불러올까요?")){data=d;siteId=data.sites[0]?.id;unitId=site()?.units[0]?.id||null;save()}}catch(err){alert("올바른 백업 파일이 아닙니다.")}e.target.value=""};
 render();
 </script><script>
+// Offer the browser's native PWA install prompt when supported.
+(() => {
+ const button=document.getElementById('installApp');
+ let deferredPrompt=null, busy=false, installed=false;
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ function updateButton(){
+  const done=installed||standalone();
+  button.textContent=done?'설치됨':'앱 설치';
+  button.disabled=done||busy;
+ }
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  deferredPrompt=event;
+  updateButton();
+ });
+ window.addEventListener('appinstalled',()=>{
+  installed=true;deferredPrompt=null;busy=false;updateButton();
+ });
+ function manualGuide(){
+  const ua=navigator.userAgent||'';
+  if(/KAKAOTALK|NAVER|Instagram|FBAN|FBAV/i.test(ua)){
+   alert('카카오톡 등 앱 안에서 열었을 때는 바로 설치가 제한될 수 있습니다.\n\n메뉴에서 외부 브라우저로 열기를 선택하거나 주소를 복사해 갤럭시는 Chrome, 아이폰은 Safari에서 열어 주세요. 그 후 앱 설치 또는 홈 화면에 추가를 선택하면 됩니다.');
+  }else if(/iPhone|iPad|iPod/i.test(ua)){
+   alert('Safari에서 공유 버튼(□↑)을 누른 다음 「홈 화면에 추가」를 선택해 주세요.');
+  }else{
+   alert('브라우저 메뉴(⋮)에서 「앱 설치」 또는 「홈 화면에 추가」를 선택해 주세요.\n\n설치 메뉴가 보이지 않으면 Chrome에서 이 주소를 다시 열거나 이미 설치한 앱이 있는지 확인해 주세요.');
+  }
+ }
+ button.addEventListener('click',async()=>{
+  if(busy||installed||standalone())return;
+  if(!deferredPrompt){manualGuide();return}
+  const prompt=deferredPrompt;deferredPrompt=null;busy=true;updateButton();
+  try{
+   await prompt.prompt();
+   const choice=await prompt.userChoice;
+   if(choice?.outcome==='accepted'&&standalone())installed=true;
+  }catch(error){manualGuide()}
+  finally{busy=false;updateButton()}
+ });
+ const media=window.matchMedia('(display-mode: standalone)');
+ if(media.addEventListener)media.addEventListener('change',updateButton);
+ updateButton();
+})();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(error => console.warn('오프라인 준비 실패:', error));
