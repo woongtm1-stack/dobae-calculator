@@ -1,5 +1,5 @@
 const PREFIX = 'dobae-pwa-' + self.registration.scope + '-';
-const CACHE = PREFIX + 'living-custom-v10';
+const CACHE = PREFIX + 'room-plan-colors-v12';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './manifest.webmanifest?v=orange-share-5', './icon-192.png', './icon-512.png', './icon-192.png?v=orange-share-5', './icon-512.png?v=orange-share-5'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));

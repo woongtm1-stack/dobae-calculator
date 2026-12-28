@@ -59,6 +59,12 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 @media(max-width:600px){.entry.ceiling-entry{grid-template-columns:1fr 1fr}.entry.ceiling-entry .calc{grid-column:1;text-align:left}.entry.ceiling-entry button{grid-column:2;justify-self:end}}
 .entry.ceiling-entry.living-entry{grid-template-columns:1.25fr 1fr .8fr .9fr auto}
 @media(max-width:600px){.entry.ceiling-entry.living-entry{grid-template-columns:1.2fr 1fr .85fr}.entry.ceiling-entry.living-entry .calc{grid-column:1/3}.entry.ceiling-entry.living-entry button{grid-column:3;justify-self:end}}
+
+/* 평형별 벽·천장 수량은 같은 배경색으로 묶어 표시 */
+.room-quantity tr.plan-start td{border-top:3px solid var(--plan-accent)}
+.room-quantity td{background:var(--plan-bg);border-bottom-color:var(--plan-line)}
+.room-quantity td:first-child{border-left:4px solid var(--plan-accent)}
+.room-quantity .plan-name{display:block;font-weight:750;color:#172033;font-size:13px;margin-bottom:2px}
 </style></head>
 <body>
 <header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
@@ -224,6 +230,11 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  document.getElementById("deleteUnit").onclick=()=>{if(confirm(u.name+" 평형을 삭제할까요?")){site().units=site().units.filter(x=>x.id!==u.id);unitId=site().units[0]?.id||null;save()}};
 }
 function aggregate(s,byRoom=false){let map={};for(const u of s.units){const count=Math.max(1,Math.floor(Number(u.households)||1));for(const type of ["wall","ceiling"])for(const room of roomsFor(type))for(const e of u.rooms[room][type]){let no=e.no.trim();let len=entryTotal(e)*count;if(!no||!len)continue;let itemName=byRoom&&type==="ceiling"&&room==="거실"?String(e.itemName??"").trim():"";let k=JSON.stringify([type,no,byRoom?room:null,byRoom?u.id:null,itemName]);if(!map[k])map[k]={type,no,room,itemName,unitName:u.name,unitId:u.id,length:0};map[k].length+=len}}return Object.values(map).sort((a,b)=>a.type.localeCompare(b.type)||a.no.localeCompare(b.no,"ko"))}
+function planColors(index){
+ const hues=[210,140,35,280,350,175,55,245];
+ const hue=index<hues.length?hues[index]:Math.round((index*137.508)%360);
+ return '--plan-bg:hsl('+hue+',75%,93%);--plan-accent:hsl('+hue+',58%,49%);--plan-line:hsl('+hue+',42%,83%)';
+}
 function renderSummary(){const s=site(),el=document.getElementById("summary");if(!s){el.innerHTML="";return}let rows=aggregate(s),total=rows.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0),length=rows.reduce((a,x)=>a+x.length,0);
  const householdTotal=s.units.reduce((a,u)=>a+Math.max(1,Math.floor(Number(u.households)||1)),0);let html=`<div class="row" style="gap:18px;margin-bottom:12px"><div><div class="muted">등록 평형</div><strong>${s.units.length}개 평형</strong></div><div><div class="muted">총 세대 수</div><strong>${householdTotal}세대</strong></div><div><div class="muted">총 계산 길이</div><strong>${length.toLocaleString()}</strong></div><div><div class="muted">벽지 NO별 롤 합계</div><strong class="big">${total}롤</strong></div></div>`;
  for(const type of ["wall","ceiling"]){let subset=rows.filter(x=>x.type===type);html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 수량</h3>`;
@@ -231,7 +242,12 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
  const details=aggregate(s,true);
  html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 필요 롤 (전체 세대)</h3><p class="muted">평형별·방별로 따로 올림한 참고 수량입니다. 같은 NO의 자투리를 다른 방에 활용하면 위 전체 집계와 차이가 날 수 있습니다.</p>';
- for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+list.map(x=>`<tr><td>${esc(x.unitName)} ${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
+ for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+list.map((x,i)=>{
+ const planIndex=s.units.findIndex(u=>u.id===x.unitId);
+ const attrs=` class="${i===0||list[i-1].unitId!==x.unitId?"plan-start":""}" style="${planColors(planIndex)}"`;
+ const label=`<span class="plan-name">${esc(x.unitName)}</span>`;
+ return `<tr${attrs}><td>${label}${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`;
+ }).join("")+'</tbody></table></div>'}
  el.innerHTML=html}
 document.getElementById("siteSelect").onchange=e=>{siteId=e.target.value;unitId=site()?.units[0]?.id||null;render()};
 document.getElementById("addSite").onclick=()=>{const inp=document.getElementById("siteNameEdit"),name=inp.value.trim();if(!name){inp.focus();return}let s={id:id(),name,units:[]};data.sites.push(s);siteId=s.id;unitId=null;inp.value="";save()};
