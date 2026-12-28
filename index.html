@@ -253,7 +253,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
   area.querySelectorAll("[data-room-roll]").forEach(el=>{el.textContent="1세대 필요 "+roomRolls(u.rooms[el.dataset.roomRoll][activeSurface])+"롤"});
   renderSummary();
  });
- area.querySelectorAll("[data-surface]").forEach(b=>b.onclick=()=>{activeSurface=b.dataset.surface;renderUnit()});
+ area.querySelectorAll("[data-surface]").forEach(b=>b.onclick=()=>{activeSurface=b.dataset.surface;renderUnit();renderSummary()});
  area.querySelectorAll("[data-room-tab]").forEach(b=>b.onclick=()=>{activeRooms[activeSurface]=b.dataset.roomTab;renderUnit()});
  area.querySelectorAll("[data-entry]").forEach(row=>row.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{const [r,t,i]=row.dataset.entry.split("|");const entries=u.rooms[r][t];const old=entries[+i].no;entries[+i][inp.dataset.field]=inp.value;if(inp.dataset.field==="no"&&+i===0){entries.slice(1).forEach(e=>{if(!e.no.trim()||e.no===old&&!e.manualNo)e.no=inp.value});}else if(inp.dataset.field==="no"){entries[+i].manualNo=true}localStorage.setItem(KEY,JSON.stringify(data));area.querySelectorAll("[data-entry]").forEach(el=>{const [rr,tt,ii]=el.dataset.entry.split("|");const entry=u.rooms[rr][tt][+ii];const noField=el.querySelector("[data-field=no]");if(noField)noField.value=entry.no;el.querySelector(".calc").textContent=entryTotal(entry).toLocaleString()+" 합계"});area.querySelectorAll("[data-room-roll]").forEach(el=>{el.textContent="1세대 필요 "+roomRolls(u.rooms[el.dataset.roomRoll][activeSurface])+"롤"});renderSummary()})));
  area.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const [r,t]=b.dataset.add.split("|");u.rooms[r][t].push({...blankEntry(),no:t==="ceiling"?(u.ceilingNo??""):(u.rooms[r][t][0]?.no||"")});save()});
@@ -269,8 +269,8 @@ function planColors(index){
 }
 function renderSummary(){const s=site(),el=document.getElementById("summary");if(!s){el.innerHTML="";return}const rows=aggregate(s);
  const householdTotal=s.units.reduce((a,u)=>a+Math.max(1,Math.floor(Number(u.households)||1)),0);
- let html=`<div class="row" style="gap:18px;margin-bottom:12px"><div><div class="muted">등록 평형</div><strong>${s.units.length}개 평형</strong></div><div><div class="muted">총 세대 수</div><strong>${householdTotal}세대</strong></div></div>`;
- for(const type of ["ceiling","wall"]){
+ let html=`<div class="tabs" aria-label="현장 집계 구분" style="margin-bottom:12px"><button type="button" class="tab ${activeSurface==="ceiling"?"active":""}" data-summary-surface="ceiling" aria-pressed="${activeSurface==="ceiling"}">천장 집계</button><button type="button" class="tab ${activeSurface==="wall"?"active":""}" data-summary-surface="wall" aria-pressed="${activeSurface==="wall"}">벽 집계</button></div><div class="row" style="gap:18px;margin-bottom:12px"><div><div class="muted">등록 평형</div><strong>${s.units.length}개 평형</strong></div><div><div class="muted">총 세대 수</div><strong>${householdTotal}세대</strong></div></div>`;
+ for(const type of [activeSurface]){
  const subset=rows.filter(x=>x.type===type),label=type==="ceiling"?"천장":"벽";
  const length=subset.reduce((a,x)=>a+x.length,0),rolls=subset.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0);
  html+=`<section class="surface-summary ${type}-summary"><h3>${label} 전체 집계</h3><div class="surface-totals"><div><div class="muted">총 계산 길이</div><strong class="surface-length">${length.toLocaleString()}</strong></div><div><div class="muted">필요 롤 합계</div><strong class="big">${rolls}롤</strong></div></div>`;
@@ -278,14 +278,16 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div></section>'}
  const details=aggregate(s,true);
  html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 입력 치수</h3><p class="muted">총 길이는 전체 세대 기준, 입력 치수는 1세대 기준입니다.</p>';
- for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity room-dimensions"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>입력 치수<span class="dimension-caption">1세대 기준</span></th></tr></thead><tbody>'+list.map((x,i)=>{
+ for(const type of [activeSurface]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity room-dimensions"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>입력 치수<span class="dimension-caption">1세대 기준</span></th></tr></thead><tbody>'+list.map((x,i)=>{
  const planIndex=s.units.findIndex(u=>u.id===x.unitId);
  const attrs=` class="${i===0||list[i-1].unitId!==x.unitId?"plan-start":""}" style="${planColors(planIndex)}"`;
  const label=`<span class="plan-name">${esc(x.unitName)}</span>`;
  const dimensions=`<td class="dimension-cell">${(x.dimensions||[]).map(d=>`<span>${esc(d.length)} × ${esc(d.width)}</span>`).join("")}</td>`;
  return `<tr${attrs}><td>${label}${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td>${dimensions}</tr>`;
  }).join("")+'</tbody></table></div>'}
- el.innerHTML=html}
+ el.innerHTML=html;
+ el.querySelectorAll("[data-summary-surface]").forEach(b=>b.onclick=()=>{activeSurface=b.dataset.summarySurface;renderUnit();renderSummary()});
+}
 document.getElementById("siteSelect").onchange=e=>{siteId=e.target.value;unitId=site()?.units[0]?.id||null;render()};
 document.getElementById("addSite").onclick=()=>{const inp=document.getElementById("siteNameEdit"),name=inp.value.trim();if(!name){inp.focus();return}let s={id:id(),name,units:[]};data.sites.push(s);siteId=s.id;unitId=null;inp.value="";save()};
 document.getElementById("siteNameEdit").onkeydown=e=>{if(e.key==="Enter")document.getElementById("addSite").click()};
