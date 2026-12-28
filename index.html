@@ -86,6 +86,12 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .surface-totals{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px;margin-bottom:12px}
 .surface-length{display:block;font-size:23px;font-variant-numeric:tabular-nums;color:#173b68}
 .surface-summary table{background:#ffffffb5}
+
+.plan-summary-heading{font-size:16px;margin:20px 0 7px}
+.plan-summary{border:1px solid var(--plan-line);border-left:4px solid var(--plan-accent);border-radius:12px;padding:12px;margin:12px 0;background:var(--plan-bg)}
+.plan-summary-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.plan-summary-title h4{font-size:17px;margin:0;overflow-wrap:anywhere}.plan-summary-title span{font-size:13px;white-space:nowrap;color:#334155}
+.plan-summary table{background:#ffffffb5}.plan-summary td:last-child{white-space:nowrap}
 </style></head>
 <body>
 <header><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></header>
@@ -276,6 +282,18 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  html+=`<section class="surface-summary ${type}-summary"><h3>${label} 전체 집계</h3><div class="surface-totals"><div><div class="muted">총 계산 길이</div><strong class="surface-length">${length.toLocaleString()}</strong></div><div><div class="muted">필요 롤 합계</div><strong class="big">${rolls}롤</strong></div></div>`;
  if(!subset.length){html+='<p class="muted">입력된 벽지 NO가 없습니다.</p></section>';continue}
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div></section>'}
+ if(activeSurface==="wall"){
+ html+='<h3 class="plan-summary-heading">평형별 벽 집계</h3><p class="muted">평형별 세대 수를 반영한 수량입니다. 평형마다 올림하므로 현장 전체 필요 롤과 차이가 날 수 있습니다.</p>';
+ if(!s.units.length)html+='<p class="muted">등록된 평형이 없습니다.</p>';
+ s.units.forEach((u,index)=>{
+  const items=aggregate({units:[u]}).filter(x=>x.type==="wall");
+  const count=Math.max(1,Math.floor(Number(u.households)||1)),length=items.reduce((a,x)=>a+x.length,0),rolls=items.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0);
+  html+=`<section class="plan-summary" style="${planColors(index)}"><div class="plan-summary-title"><h4>${esc(u.name)}</h4><span>${count}세대</span></div><div class="surface-totals"><div><div class="muted">총 계산 길이</div><strong class="surface-length">${length.toLocaleString()}</strong></div><div><div class="muted">필요 롤 합계</div><strong class="big">${rolls}롤</strong></div></div>`;
+  if(items.length)html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+items.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>';
+  else html+='<p class="muted">입력된 벽지 NO가 없습니다.</p>';
+  html+='</section>';
+ });
+ }
  const details=aggregate(s,true);
  html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 입력 치수</h3><p class="muted">총 길이는 전체 세대 기준, 입력 치수는 1세대 기준입니다.</p>';
  for(const type of [activeSurface]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity room-dimensions"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>입력 치수<span class="dimension-caption">1세대 기준</span></th></tr></thead><tbody>'+list.map((x,i)=>{
