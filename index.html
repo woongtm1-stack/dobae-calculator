@@ -116,7 +116,8 @@ const CEILING_ROOMS=ROOMS.filter(r=>r!=="거실-장폭"&&r!=="거실-주방");
 function roomsFor(type){return type==="wall"?WALL_ROOMS:CEILING_ROOMS}
 function isLivingSub(room){return room==="거실-장폭"||room==="거실-주방"}
 function roomName(room){return room==="거실-우물"?"우물":room}
-function allowEntryAdd(room,type){return type==="wall"||room==="거실"}
+function allowEntryAdd(room,type){return roomsFor(type).includes(room)}
+function allowEntryRemove(room,type,entries){return type==="wall"||room==="거실"||entries.length>1}
 const KEY="newbuild_wallpaper_calc_v1";
 let data=load(), siteId=data.sites[0]?.id||null, unitId=null, activeSurface="ceiling";
 const activeRooms={wall:"거실",ceiling:"거실"};
@@ -214,7 +215,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  <input data-field="length" type="number" min="0" placeholder="길이" value="${esc(e.length)}" aria-label="길이">
  <input data-field="width" type="number" min="0" step="0.5" inputmode="decimal" placeholder="폭수" value="${esc(e.width)}" aria-label="폭수">
  <div class="calc">${entryTotal(e).toLocaleString()} 합계</div>
- ${allowEntryAdd(room,activeSurface)||u.rooms[room][activeSurface].length>1?`<button class="danger small" data-remove="${room}|${activeSurface}|${i}">삭제</button>`:""}</div>`});
+ ${allowEntryRemove(room,activeSurface,u.rooms[room][activeSurface])?`<button class="danger small" data-remove="${room}|${activeSurface}|${i}">삭제</button>`:""}</div>`});
  out+=`${allowEntryAdd(room,activeSurface)?`<button class="secondary small" data-add="${room}|${activeSurface}">+ ${label} 항목 추가</button>`:""}</div>`}
  out+=` <div class="row" style="margin:16px 0 4px;padding:10px;background:#f8fafc;border-radius:10px">
  <label for="householdCount"><strong>세대 수</strong></label>
@@ -240,7 +241,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  area.querySelectorAll("[data-room-tab]").forEach(b=>b.onclick=()=>{activeRooms[activeSurface]=b.dataset.roomTab;renderUnit()});
  area.querySelectorAll("[data-entry]").forEach(row=>row.querySelectorAll("input").forEach(inp=>inp.addEventListener("change",()=>{const [r,t,i]=row.dataset.entry.split("|");const entries=u.rooms[r][t];const old=entries[+i].no;entries[+i][inp.dataset.field]=inp.value;if(inp.dataset.field==="no"&&+i===0){entries.slice(1).forEach(e=>{if(!e.no.trim()||e.no===old&&!e.manualNo)e.no=inp.value});}else if(inp.dataset.field==="no"){entries[+i].manualNo=true}localStorage.setItem(KEY,JSON.stringify(data));area.querySelectorAll("[data-entry]").forEach(el=>{const [rr,tt,ii]=el.dataset.entry.split("|");const entry=u.rooms[rr][tt][+ii];const noField=el.querySelector("[data-field=no]");if(noField)noField.value=entry.no;el.querySelector(".calc").textContent=entryTotal(entry).toLocaleString()+" 합계"});area.querySelectorAll("[data-room-roll]").forEach(el=>{el.textContent="1세대 필요 "+roomRolls(u.rooms[el.dataset.roomRoll][activeSurface])+"롤"});renderSummary()})));
  area.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const [r,t]=b.dataset.add.split("|");u.rooms[r][t].push({...blankEntry(),no:t==="ceiling"?(u.ceilingNo??""):(u.rooms[r][t][0]?.no||"")});save()});
- area.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{const [r,t,i]=b.dataset.remove.split("|");if(!allowEntryAdd(r,t)&&u.rooms[r][t].length<=1)return;u.rooms[r][t].splice(+i,1);save()});
+ area.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{const [r,t,i]=b.dataset.remove.split("|");if(!allowEntryRemove(r,t,u.rooms[r][t]))return;u.rooms[r][t].splice(+i,1);save()});
  document.getElementById("renameUnit").onclick=async()=>{const v=await askName("평형명 변경",u.name);if(v){u.name=v;save()}};
  document.getElementById("deleteUnit").onclick=()=>{if(confirm(u.name+" 평형을 삭제할까요?")){site().units=site().units.filter(x=>x.id!==u.id);unitId=site().units[0]?.id||null;save()}};
 }
