@@ -76,7 +76,7 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .dimension-caption{display:block;font-size:11px;font-weight:500;color:#64748b;margin-top:2px}
 .dimension-cell{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dimension-cell span{display:block;line-height:1.55}
-.room-dimensions td:last-child{white-space:nowrap}
+.room-dimensions td:last-child,.room-roll-cell{white-space:nowrap}
 @media(max-width:600px){.room-dimensions{font-size:12px}.room-dimensions th,.room-dimensions td{padding:8px 4px}.room-dimensions .plan-name{font-size:12px}}
 </style></head>
 <body>
@@ -265,13 +265,13 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  if(!subset.length){html+='<p class="muted">입력된 벽지 NO가 없습니다.</p>';continue}
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>'}
  const details=aggregate(s,true);
- html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 입력 치수</h3><p class="muted">총 길이는 전체 세대 기준, 입력 치수는 1세대 기준입니다.</p>';
- for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity room-dimensions"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>총 길이</th><th>입력 치수<span class="dimension-caption">1세대 기준</span></th></tr></thead><tbody>'+list.map((x,i)=>{
+ html+='<h3 style="font-size:16px;margin:20px 0 8px">방별 벽지 NO 및 필요 롤·입력 치수</h3><p class="muted">필요 롤은 전체 세대 기준으로 방별 올림한 수량이며, 입력 치수는 1세대 기준입니다. 같은 NO를 합산한 위 전체 집계와 차이가 날 수 있습니다.</p>';
+ for(const type of ["wall","ceiling"]){const list=details.filter(x=>x.type===type).sort((a,b)=>s.units.findIndex(u=>u.id===a.unitId)-s.units.findIndex(u=>u.id===b.unitId)||ROOMS.indexOf(a.room)-ROOMS.indexOf(b.room)||a.no.localeCompare(b.no,"ko"));html+=`<h3 style="font-size:15px;margin:16px 0 7px">${type==="wall"?"벽":"천장"} 방별 수량</h3>`;if(!list.length){html+='<p class="muted">입력된 벽지가 없습니다.</p>';continue}html+='<div style="overflow-x:auto"><table class="room-quantity room-dimensions"><thead><tr><th>평형 / 방 이름</th><th>벽지 NO</th><th>필요 롤<span class="dimension-caption">전체 세대</span></th><th>입력 치수<span class="dimension-caption">1세대 기준</span></th></tr></thead><tbody>'+list.map((x,i)=>{
  const planIndex=s.units.findIndex(u=>u.id===x.unitId);
  const attrs=` class="${i===0||list[i-1].unitId!==x.unitId?"plan-start":""}" style="${planColors(planIndex)}"`;
  const label=`<span class="plan-name">${esc(x.unitName)}</span>`;
  const dimensions=`<td class="dimension-cell">${(x.dimensions||[]).map(d=>`<span>${esc(d.length)} × ${esc(d.width)}</span>`).join("")}</td>`;
- return `<tr${attrs}><td>${label}${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td>${dimensions}</tr>`;
+ return `<tr${attrs}><td>${label}${esc(roomName(x.room))}${x.itemName?" · "+esc(x.itemName):""}</td><td>${esc(x.no)}</td><td class="room-roll-cell"><strong>${Math.ceil(x.length/ROLL)}롤</strong></td>${dimensions}</tr>`;
  }).join("")+'</tbody></table></div>'}
  el.innerHTML=html}
 document.getElementById("siteSelect").onchange=e=>{siteId=e.target.value;unitId=site()?.units[0]?.id||null;render()};
