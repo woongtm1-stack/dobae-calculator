@@ -95,6 +95,11 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
  <h2>데이터 백업</h2>
  <div class="row"><button id="exportBtn" class="secondary">백업 파일 저장</button><label class="secondary" style="padding:9px 12px;border-radius:9px;background:#e8eef6;color:#183153;cursor:pointer">백업 불러오기 <input id="importFile" type="file" accept="application/json" hidden></label></div>
  <p class="muted">기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 주세요.</p>
+ <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:14px">
+  <h2>입력값 초기화</h2>
+  <p class="muted">현재 선택한 현장의 모든 평형에서 벽·천장 벽지 NO, 항목명, 길이, 폭수를 지웁니다. 현장명·평형명·세대 수와 다른 현장 데이터는 유지됩니다.</p>
+  <button type="button" id="resetInputs" class="danger">현재 현장 입력값 전체 초기화</button>
+ </div>
 </section>
 </main>
 <div id="editDialog" style="display:none;position:fixed;inset:0;background:#0f172a88;z-index:99;align-items:center;justify-content:center;padding:18px">
@@ -265,6 +270,16 @@ document.getElementById("siteNameEdit").onkeydown=e=>{if(e.key==="Enter")documen
 document.getElementById("saveSiteName").onclick=async()=>{const s=site();if(!s)return;const name=await askName("현장 이름 변경",s.name);if(name){s.name=name;save()}};
 document.getElementById("deleteSite").onclick=()=>{if(data.sites.length<2){alert("마지막 현장은 삭제할 수 없습니다.");return}if(confirm("이 현장과 모든 세대 데이터를 삭제할까요?")){data.sites=data.sites.filter(s=>s.id!==siteId);siteId=data.sites[0].id;unitId=site().units[0]?.id||null;save()}};
 document.getElementById("addUnit").onclick=()=>{let name=document.getElementById("unitName").value.trim();if(!name){alert("평형 이름을 입력해 주세요. 예: 34평");return}let u=blankUnit(name);site().units.push(u);unitId=u.id;document.getElementById("unitName").value="";save()};
+function resetSiteInputs(s){
+ for(const u of s.units){const fresh=blankUnit(u.name);u.ceilingNo=fresh.ceilingNo;u.rooms=fresh.rooms;}
+}
+document.getElementById("resetInputs").onclick=()=>{
+ const s=site();
+ if(!s||!s.units.length){alert("초기화할 평형이 없습니다.");return}
+ if(!confirm("["+s.name+"] 현장의 모든 평형("+s.units.length+"개)의 벽·천장 입력값을 초기화할까요?\n\n현장명, 평형명, 세대 수와 다른 현장은 유지됩니다.\n삭제한 입력값은 백업 없이는 복구할 수 없습니다."))return;
+ resetSiteInputs(s);save();
+ alert("현재 현장의 벽·천장 입력값을 초기화했습니다.");
+};
 document.getElementById("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="벽지계산기_백업.json";a.click();URL.revokeObjectURL(a.href)};
 document.getElementById("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.sites)||!d.sites.length)throw Error();ensureRooms(d);if(confirm("현재 데이터 대신 백업 파일을 불러올까요?")){data=d;siteId=data.sites[0]?.id;unitId=site()?.units[0]?.id||null;save()}}catch(err){alert("올바른 백업 파일이 아닙니다.")}e.target.value=""};
 render();
