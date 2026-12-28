@@ -282,11 +282,12 @@ function renderSummary(){const s=site(),el=document.getElementById("summary");if
  html+=`<section class="surface-summary ${type}-summary"><h3>${label} 전체 집계</h3><div class="surface-totals"><div><div class="muted">총 계산 길이</div><strong class="surface-length">${length.toLocaleString()}</strong></div><div><div class="muted">필요 롤 합계</div><strong class="big">${rolls}롤</strong></div></div>`;
  if(!subset.length){html+='<p class="muted">입력된 벽지 NO가 없습니다.</p></section>';continue}
  html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+subset.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div></section>'}
- if(activeSurface==="wall"){
- html+='<h3 class="plan-summary-heading">평형별 벽 집계</h3><p class="muted">평형별 세대 수를 반영한 수량입니다. 평형마다 올림하므로 현장 전체 필요 롤과 차이가 날 수 있습니다.</p>';
+ {
+ const planLabel=activeSurface==="wall"?"벽":"천장";
+ html+=`<h3 class="plan-summary-heading">평형별 ${planLabel} 집계</h3><p class="muted">평형별 세대 수를 반영한 수량입니다. 평형마다 올림하므로 현장 전체 필요 롤과 차이가 날 수 있습니다.</p>`;
  if(!s.units.length)html+='<p class="muted">등록된 평형이 없습니다.</p>';
  s.units.forEach((u,index)=>{
-  const items=aggregate({units:[u]}).filter(x=>x.type==="wall");
+  const items=aggregate({units:[u]}).filter(x=>x.type===activeSurface);
   const count=Math.max(1,Math.floor(Number(u.households)||1)),length=items.reduce((a,x)=>a+x.length,0),rolls=items.reduce((a,x)=>a+Math.ceil(x.length/ROLL),0);
   html+=`<section class="plan-summary" style="${planColors(index)}"><div class="plan-summary-title"><h4>${esc(u.name)}</h4><span>${count}세대</span></div><div class="surface-totals"><div><div class="muted">총 계산 길이</div><strong class="surface-length">${length.toLocaleString()}</strong></div><div><div class="muted">필요 롤 합계</div><strong class="big">${rolls}롤</strong></div></div>`;
   if(items.length)html+='<div style="overflow-x:auto"><table><thead><tr><th>벽지 NO</th><th>총 길이</th><th>필요 롤</th></tr></thead><tbody>'+items.map(x=>`<tr><td>${esc(x.no)}</td><td>${x.length.toLocaleString()}</td><td><strong>${Math.ceil(x.length/ROLL)}롤</strong></td></tr>`).join("")+'</tbody></table></div>';
