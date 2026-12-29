@@ -98,6 +98,21 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
 .install-app{flex-shrink:0;background:#ffffff16;border:1px solid #ffffff55;color:#fff;white-space:nowrap;min-height:42px;padding:9px 13px;border-radius:10px;font-size:14px;font-weight:700}
 .install-app:active{background:#ffffff2d}.install-app:disabled{opacity:.8;cursor:default}
 @media(max-width:400px){.install-header{padding:14px 12px;gap:8px}.install-header h1{font-size:18px}.install-header p{font-size:12px}.install-app{padding:8px 10px;font-size:13px}}
+
+.photo-open{width:100%;margin:0 0 12px;min-height:44px}
+.photo-dialog{border:1px solid #d5dfec;border-radius:16px;padding:16px;width:min(94vw,560px);max-height:92dvh;overflow:auto;color:#172033}
+.photo-dialog::backdrop{background:#0f172a99}
+.photo-dialog h2{margin:0;font-size:19px}
+.photo-dialog textarea{width:100%;min-height:115px;resize:vertical;font:inherit;border:1px solid #cbd5e1;border-radius:9px;padding:10px}
+.photo-dialog input,.photo-dialog select{max-width:100%;width:100%}
+.photo-dialog [hidden]{display:none!important}
+.photo-preview{width:100%;max-height:240px;object-fit:contain;background:#f3f6fa;border-radius:10px;margin:10px 0}
+.photo-status{padding:10px;background:#edf4ff;border-radius:9px;margin:10px 0;font-size:13px;line-height:1.45}
+.photo-row{border:1px solid #dce3ec;border-radius:10px;background:#f8fafc;padding:10px;margin:8px 0;display:grid;gap:8px}
+.photo-row .row{flex-wrap:nowrap}.photo-row select{flex:1;width:auto}.photo-row .row button{flex-shrink:0}
+.photo-dims{display:grid;grid-template-columns:1fr 1fr;gap:8px}.photo-dims label{font-size:13px}
+.photo-dialog .photo-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.photo-actions button{flex:1}
+.photo-dialog .photo-footer{position:sticky;bottom:-16px;background:white;padding:10px 0 16px;border-top:1px solid #dce3ec;margin-top:12px}
 </style></head>
 <body>
 <header class="install-header"><div class="header-title"><h1>신축 현장 벽지 계산기</h1><p>현장 · 평형별 벽/천장 수량 관리 | 1롤 기준 3,100</p></div><button type="button" id="installApp" class="install-app">앱 설치</button></header>
@@ -137,6 +152,23 @@ summary{font-weight:700;cursor:pointer}.empty{padding:20px;text-align:center;col
   <div class="row" style="justify-content:flex-end"><button type="button" class="secondary" id="editCancel">취소</button><button type="button" id="editSave">저장</button></div>
  </div>
 </div>
+<dialog id="photoDialog" class="photo-dialog">
+ <div class="row" style="justify-content:space-between"><h2>사진으로 입력 (시험 기능)</h2><button type="button" id="photoClose" class="secondary small">닫기</button></div>
+ <p id="photoTarget" class="muted"></p>
+ <div class="photo-actions"><button type="button" id="photoCamera">📷 사진 찍기</button><button type="button" id="photoGallery" class="secondary">사진 선택</button></div>
+ <input id="photoCameraFile" type="file" accept="image/*" capture="environment" hidden>
+ <input id="photoGalleryFile" type="file" accept="image/*" hidden>
+ <img id="photoPreview" class="photo-preview" alt="선택한 치수표 사진" hidden>
+ <div id="photoStatus" class="photo-status" role="status" aria-live="polite"></div>
+ <label for="photoText"><strong>인식된 글자 확인</strong></label>
+ <textarea id="photoText" placeholder="인식한 글자가 여기에 표시됩니다. 직접 입력하거나 붙여넣을 수도 있어요. 예: 안방 306-4 240 x 2"></textarea>
+ <button type="button" id="photoParse" class="secondary" style="width:100%">글자로 확인 목록 만들기</button>
+ <p id="photoUnread" class="muted"></p>
+ <div id="photoCeilingBox" style="margin:10px 0" hidden><label for="photoCeilingNo">천장 공통 벽지 NO</label><input id="photoCeilingNo" placeholder="전체 천장에 적용할 번호"></div>
+ <div class="row" style="justify-content:space-between;margin:14px 0 4px"><strong>저장 전 확인 · <span id="photoCount"></span></strong><button type="button" id="photoAdd" class="secondary small">+ 항목 추가</button></div>
+ <div id="photoRows"></div>
+ <div class="photo-footer"><label for="photoMode" class="muted">기존 항목 처리</label><select id="photoMode"><option value="append">기존 치수에 추가</option><option value="replace">입력한 방의 기존 치수 교체</option></select><button type="button" id="photoApply" style="width:100%;margin-top:8px">검토한 항목 저장</button></div>
+</dialog>
 <script>
 const ROLL=3100, ROOMS=["거실","거실-장폭","거실-주방","거실-우물","안방","중간방","입구방","알파룸","드레스룸","팬트리","현관창고"];
 const WALL_ROOMS=ROOMS.filter(r=>!r.startsWith("거실-"));
@@ -226,7 +258,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  <button class="tab ${activeSurface==="ceiling"?"active":""}" data-surface="ceiling">천장 입력</button>
  <button class="tab ${activeSurface==="wall"?"active":""}" data-surface="wall">벽 입력</button>
  </div>
- <div class="muted" style="margin-bottom:10px">${label}만 따로 입력합니다. 벽지 NO가 같은 항목은 현장 집계에서 자동 합산됩니다.</div>`;
+ <div class="muted" style="margin-bottom:10px">${label}만 따로 입력합니다. 벽지 NO가 같은 항목은 현장 집계에서 자동 합산됩니다.</div><button type="button" id="openPhotoImport" class="secondary photo-open">📷 사진으로 입력 (시험)</button>`;
  if(activeSurface==="ceiling"){
   const nos=ceilingNos(u),conflict=typeof u.ceilingNo!=="string"&&nos.length>1;
   out+=`<div class="ceiling-common"><label for="ceilingNo"><strong>천장 공통 벽지 NO</strong></label><input id="ceilingNo" placeholder="천장 벽지 NO 한 번만 입력" value="${esc(u.ceilingNo??"")}" autocomplete="off"><div class="muted" id="ceilingNote">${conflict?"기존 천장 NO가 여러 개입니다 ("+esc(nos.join(", "))+"). 공통 번호 입력 후 확인하면 모두 변경됩니다.":"이 평형의 모든 천장 항목에 같은 벽지 NO가 자동 적용됩니다."}</div></div>`;
@@ -252,6 +284,7 @@ function renderUnit(){const u=unit(),area=document.getElementById("unitArea");if
  </div>
 `;
  area.innerHTML=out;
+ document.getElementById("openPhotoImport").onclick=()=>openPhotoImport();
  document.getElementById("householdCount").addEventListener("change",e=>{u.households=Math.max(1,Math.floor(Number(e.target.value)||1));e.target.value=u.households;save()});
  const common=area.querySelector("#ceilingNo");
  if(common)common.addEventListener("change",()=>{
@@ -331,6 +364,181 @@ document.getElementById("resetInputs").onclick=()=>{
 };
 document.getElementById("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="벽지계산기_백업.json";a.click();URL.revokeObjectURL(a.href)};
 document.getElementById("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.sites)||!d.sites.length)throw Error();ensureRooms(d);if(confirm("현재 데이터 대신 백업 파일을 불러올까요?")){data=d;siteId=data.sites[0]?.id;unitId=site()?.units[0]?.id||null;save()}}catch(err){alert("올바른 백업 파일이 아닙니다.")}e.target.value=""};
+// The photo is processed in the browser. OCR is loaded only on demand.
+const OCR_ROOM_ALIASES=[
+ ["현관창고","현관창고"],["드레스룸","드레스룸"],["중간방","중간방"],["입구방","입구방"],["알파룸","알파룸"],["거실","거실"],["안방","안방"],["중간","중간방"],["입구","입구방"],["드레스","드레스룸"],["팬트리","팬트리"],["창고","현관창고"],["우물","거실-우물"]
+];
+function normalizePhotoText(s){
+ return String(s??"").replace(/(\d+)\s*½/g,"$1.5").replace(/½/g,"0.5").replace(/(\d+)\s+1\s*[\/⁄]\s*2\b/g,"$1.5").replace(/(?<!\d)1\s*[\/⁄]\s*2\b/g,"0.5").normalize("NFKC").replace(/[×✕✖＊*]/g,"x").replace(/[−–—]/g,"-");
+}
+function photoHints(prefix,surface){
+ const normalized=prefix.replace(/\s+/g,"");
+ const matches=[];
+ for(const [alias,room] of OCR_ROOM_ALIASES){
+  if(normalized.includes(alias)&&!matches.includes(room)&&roomsFor(surface).includes(room))matches.push(room);
+ }
+ // A named living-room part is allowed as its own ceiling entry.
+ const part=normalized.match(/(?:거실[-:·]?)?(장폭|주방\d*|P\.?L\.?|날개|냉장고|현관)(?!창고)/i);
+ if(surface==="ceiling"&&part&&!matches.includes("거실"))matches.push("거실");
+ return {rooms:matches,item:surface==="ceiling"&&matches.includes("거실")&&part?part[1]:""};
+}
+function parsePhotoText(raw,surface){
+ const lines=normalizePhotoText(raw).split(/\r?\n/);const rows=[],codes=new Map(),unread=[];
+ let currentRoom="",currentItem="";
+ const dimension=/((?:\d+(?:\.\d+)?))\s*[xX]\s*(\d+(?:\.\d+)?)(?![\d.\/])/g;
+ const codeRe=/(?:[A-Za-z]*\d{2,}[-]\d+[A-Za-z]?)/g;
+ for(const line0 of lines){
+  const line=line0.trim();if(!line)continue;
+  const dims=[...line.matchAll(dimension)];
+  const prefix=(dims.length?line.slice(0,dims[0].index):line).trim();
+  const hints=photoHints(prefix,surface);
+  const codesFound=[...prefix.matchAll(codeRe)].map(m=>m[0]);
+  const code=codesFound.length===1?codesFound[0]:"";
+  if(hints.rooms.length&&code){for(const r of hints.rooms)codes.set(r,code);if(!dims.length)continue}
+  if(hints.rooms.length===1){currentRoom=hints.rooms[0];currentItem=hints.item}
+  else if(hints.rooms.length>1){currentRoom="";currentItem=""}
+  else if(/[가-힣A-Za-z]/.test(prefix.replace(/\b(?:NO|x)\b/gi,""))){
+   // Unrecognized headings must be reviewed, never silently assigned to a previous room.
+   currentRoom="";currentItem="";
+  }
+  if(dims.length){
+   for(const m of dims){
+    const length=Number(m[1]),width=Number(m[2]);
+    if(length>0&&width>0&&Number.isFinite(length)&&Number.isFinite(width)){
+     rows.push({room:currentRoom,itemName:currentItem,no:code,length:String(length),width:String(width),source:line});
+    }
+   }
+  }else if(!hints.rooms.length||(!code&&prefix.replace(/\s/g,"").length>10))unread.push(line);
+ }
+ for(const row of rows)if(!row.no&&row.room&&codes.has(row.room))row.no=codes.get(row.room);
+ return {rows,unread};
+}
+function photoImportPlan(u,surface,rows,mode,ceilingNo){
+ const valid=roomsFor(surface);
+ if(!rows.length)throw Error("한 항목 이상 입력해 주세요.");
+ const grouped=new Map();
+ for(const row of rows){
+  if(!valid.includes(row.room))throw Error("모든 항목에서 방 이름을 선택해 주세요.");
+  const length=Number(row.length),width=Number(row.width);
+  if(!Number.isFinite(length)||!Number.isFinite(width)||length<=0||width<=0)throw Error("길이와 폭수는 0보다 큰 숫자로 입력해 주세요.");
+  if(!grouped.has(row.room))grouped.set(row.room,[]);
+  const e={no:surface==="ceiling"?String(ceilingNo).trim():String(row.no||"").trim(),length:String(length),width:String(width)};
+  if(surface==="ceiling"&&row.room==="거실")e.itemName=String(row.itemName||"").trim();
+  if(surface==="wall"&&e.no)e.manualNo=true;
+  grouped.get(row.room).push(e);
+ }
+ const newRooms={};
+ for(const [r,entries] of grouped){
+  const old=u.rooms[r][surface];
+  const keep=old.filter(e=>[e.no,e.length,e.width,e.itemName].some(v=>String(v??"").trim()!==""));
+  newRooms[r]=mode==="replace"?entries:[...keep,...entries];
+ }
+ return newRooms;
+}
+let photoTarget=null,photoSurface="wall",photoRows=[],photoBusy=false,photoUrl="",ocrLoader=null;
+function photoEl(id){return document.getElementById(id)}
+function photoStatus(s){photoEl("photoStatus").textContent=s}
+function updatePhotoButtons(){
+ for(const id of ["photoCamera","photoGallery","photoParse","photoAdd","photoApply","photoClose"])photoEl(id).disabled=photoBusy;
+}
+function openPhotoImport(){
+ const u=unit();if(!u)return;
+ photoTarget={siteId:siteId,unitId:u.id};photoSurface=activeSurface;photoRows=[];
+ photoEl("photoTarget").textContent=site().name+" / "+u.name+" / "+(photoSurface==="wall"?"벽":"천장")+" (1세대 기준)";
+ photoEl("photoText").value="";photoEl("photoMode").value="append";
+ photoEl("photoCeilingBox").hidden=photoSurface!=="ceiling";
+ photoEl("photoCeilingNo").value=u.ceilingNo??"";
+ photoEl("photoUnread").textContent="";
+ if(photoUrl){URL.revokeObjectURL(photoUrl);photoUrl=""}
+ photoEl("photoPreview").removeAttribute("src");photoEl("photoPreview").hidden=true;
+ drawPhotoRows();
+ photoStatus("종이를 한 장씩 가까이 찍어 주세요. 손글씨는 꼭 확인해 주세요.");
+ photoEl("photoDialog").showModal();
+}
+function drawPhotoRows(){
+ const wrap=photoEl("photoRows");
+ wrap.innerHTML=photoRows.map((r,i)=>`<div class="photo-row" data-photo-index="${i}"><div class="row"><select data-pfield="room" aria-label="방 선택"><option value="">방 선택</option>${roomsFor(photoSurface).map(room=>`<option value="${esc(room)}" ${r.room===room?"selected":""}>${esc(roomName(room))}</option>`).join("")}</select><button type="button" class="danger small" data-premove="${i}">삭제</button></div>${photoSurface==="wall"?`<input data-pfield="no" placeholder="벽지 NO" aria-label="벽지 NO" value="${esc(r.no||"")}">`:r.room==="거실"?`<input data-pfield="itemName" placeholder="거실 항목명" aria-label="항목명" value="${esc(r.itemName||"")}">`:""}<div class="photo-dims"><label>길이<input data-pfield="length" type="number" min="0" step="any" inputmode="decimal" value="${esc(r.length||"")}"></label><label>폭수<input data-pfield="width" type="number" min="0" step="any" inputmode="decimal" value="${esc(r.width||"")}"></label></div>${r.source?`<div class="muted">인식 원문: ${esc(r.source)}</div>`:""}</div>`).join("");
+ wrap.querySelectorAll("[data-photo-index]").forEach(el=>el.querySelectorAll("[data-pfield]").forEach(inp=>{
+  inp.addEventListener("input",()=>{photoRows[Number(el.dataset.photoIndex)][inp.dataset.pfield]=inp.value});
+  if(inp.dataset.pfield==="room")inp.addEventListener("change",()=>{photoRows[Number(el.dataset.photoIndex)].room=inp.value;drawPhotoRows()});
+ }));
+ wrap.querySelectorAll("[data-premove]").forEach(b=>b.onclick=()=>{photoRows.splice(Number(b.dataset.premove),1);drawPhotoRows()});
+ photoEl("photoCount").textContent=photoRows.length+"개 항목";
+}
+function parsePhotoUI(){
+ const parsed=parsePhotoText(photoEl("photoText").value,photoSurface);
+ photoRows=parsed.rows;
+ photoEl("photoUnread").textContent=parsed.unread.length?"확인할 인식 원문: "+parsed.unread.join(" / "):"";
+ if(photoSurface==="ceiling"){
+  const codes=[...new Set(photoRows.map(r=>r.no).filter(Boolean))];
+  if(codes.length===1&&!photoEl("photoCeilingNo").value)photoEl("photoCeilingNo").value=codes[0];
+  if(codes.length>1)photoStatus("천장 벽지 NO가 여러 개로 인식됐어요. 공통 번호를 직접 확인해 주세요.");
+  else photoStatus(photoRows.length?"인식 완료. 방과 치수, 누락된 항목을 사진과 비교해 주세요.":"치수 인식이 부족합니다. 원문을 수정하거나 항목을 직접 추가해 주세요.");
+ }else photoStatus(photoRows.length?"인식 완료. 방과 치수, 벽지 NO를 사진과 비교해 주세요.":"치수 인식이 부족합니다. 원문을 수정하거나 항목을 직접 추가해 주세요.");
+ drawPhotoRows();
+}
+function loadPhotoOCR(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(ocrLoader)return ocrLoader;
+ ocrLoader=new Promise((resolve,reject)=>{
+  const tag=document.createElement("script");
+  tag.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  tag.async=true;
+  const timer=setTimeout(()=>{tag.remove();reject(Error("OCR 다운로드 시간 초과"));},30000);
+  tag.onload=()=>{clearTimeout(timer);window.Tesseract?resolve(window.Tesseract):reject(Error("OCR 초기화 실패"))};
+  tag.onerror=()=>{clearTimeout(timer);tag.remove();reject(Error("OCR 다운로드 실패"))};
+  document.head.appendChild(tag);
+ }).catch(e=>{ocrLoader=null;throw e});
+ return ocrLoader;
+}
+async function recognizePhoto(file){
+ if(!file||photoBusy)return;
+ if(photoRows.length&&!confirm("새 사진을 인식하면 확인 목록을 원문에서 다시 만듭니다. 현재 수정한 목록을 다시 만들까요?"))return;
+ photoBusy=true;updatePhotoButtons();let worker=null;
+ if(photoUrl)URL.revokeObjectURL(photoUrl);
+ photoUrl=URL.createObjectURL(file);photoEl("photoPreview").src=photoUrl;photoEl("photoPreview").hidden=false;
+ photoStatus("사진 인식 도구 준비 중… 처음에는 다운로드에 시간이 걸릴 수 있어요.");
+ try{
+  const T=await loadPhotoOCR();
+  worker=await T.createWorker(["kor","eng"],1,{logger:m=>{if(m.status==="recognizing text")photoStatus("사진 글자 인식 중… "+Math.round((m.progress||0)*100)+"%");}});
+  const result=await worker.recognize(file);
+  const text=String(result?.data?.text||"").trim();
+  if(text){photoEl("photoText").value=[photoEl("photoText").value.trim(),text].filter(Boolean).join("\n");parsePhotoUI()}
+  else photoStatus("읽을 수 있는 글자가 없습니다. 더 가까이 찍거나 원문 입력을 사용해 주세요.");
+ }catch(e){photoStatus("사진 인식에 실패했어요. 인터넷 연결 후 재시도하거나 원문을 입력해 주세요. 기존 입력값은 변경되지 않았어요.");}
+ finally{if(worker)try{await worker.terminate()}catch(e){}photoBusy=false;updatePhotoButtons()}
+}
+function applyPhotoImport(){
+ if(photoBusy||!photoTarget)return;
+ const s=data.sites.find(x=>x.id===photoTarget.siteId),u=s?.units.find(x=>x.id===photoTarget.unitId);
+ if(!u){alert("대상 평형이 없어졌습니다. 다시 선택해 주세요.");return}
+ const mode=photoEl("photoMode").value,common=photoEl("photoCeilingNo").value.trim();
+ let changes;
+ try{changes=photoImportPlan(u,photoSurface,photoRows,mode,common)}catch(e){alert(e.message);return}
+ if(photoSurface==="ceiling"&&typeof u.ceilingNo!=="string"&&ceilingNos(u).length>1&&!common){alert("기존 천장 NO가 여러 개입니다. 공통 번호를 입력한 뒤 저장해 주세요.");return}
+ const blank=photoSurface==="ceiling"?!common:photoRows.some(r=>!String(r.no||"").trim());
+ let message=s.name+" / "+u.name+" / "+(photoSurface==="wall"?"벽":"천장")+"에 "+photoRows.length+"개 항목을 "+(mode==="replace"?"해당 방의 기존 치수 대신 저장":"추가")+"할까요?";
+ if(photoSurface==="ceiling"&&common!==String(u.ceilingNo??""))message+="\n천장 공통 NO가 전체 천장에 적용됩니다.";
+ if(blank)message+="\n벽지 NO가 비어 있는 치수는 NO를 입력하기 전까지 집계되지 않습니다.";
+ if(!confirm(message))return;
+ for(const [r,entries] of Object.entries(changes))u.rooms[r][photoSurface]=entries;
+ if(photoSurface==="ceiling")applyCeilingNo(u,common);
+ siteId=s.id;unitId=u.id;activeSurface=photoSurface;activeRooms[photoSurface]=photoRows[0].room;
+ save();photoEl("photoDialog").close();alert("사진 확인 항목을 저장했습니다.");
+}
+function initPhotoImport(){
+ photoEl("photoCamera").onclick=()=>photoEl("photoCameraFile").click();
+ photoEl("photoGallery").onclick=()=>photoEl("photoGalleryFile").click();
+ for(const id of ["photoCameraFile","photoGalleryFile"])photoEl(id).onchange=e=>{const f=e.target.files[0];e.target.value="";recognizePhoto(f)};
+ photoEl("photoParse").onclick=()=>{if(photoRows.length&&!confirm("현재 확인 목록을 원문으로 다시 만들까요? 수정한 확인 목록은 사라집니다."))return;parsePhotoUI()};
+ photoEl("photoAdd").onclick=()=>{photoRows.push({room:"",no:"",itemName:"",length:"",width:"",source:""});drawPhotoRows()};
+ photoEl("photoApply").onclick=applyPhotoImport;
+ photoEl("photoClose").onclick=()=>photoEl("photoDialog").close();
+ photoEl("photoDialog").addEventListener("cancel",e=>{if(photoBusy)e.preventDefault()});
+ photoEl("photoDialog").addEventListener("close",()=>{if(photoUrl){URL.revokeObjectURL(photoUrl);photoUrl=""}photoEl("photoPreview").removeAttribute("src");photoRows=[];photoTarget=null});
+}
+
+initPhotoImport();
 render();
 </script><script>
 // Offer the browser's native PWA install prompt when supported.
